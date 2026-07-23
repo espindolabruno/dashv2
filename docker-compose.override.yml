@@ -1,0 +1,28 @@
+# docker-compose.override.yml — Sobrescritas para desenvolvimento local
+# Este arquivo é carregado automaticamente pelo Docker Compose junto com
+# docker-compose.yml. NÃO commitar valores secretos reais aqui.
+
+version: '3.9'
+
+services:
+  api:
+    build:
+      target: development
+    command: npm run start:dev
+    volumes:
+      - ./api:/app
+      - /app/node_modules
+    environment:
+      NODE_ENV: development
+
+  web:
+    build:
+      target: development
+    command: npm run dev -- --host 0.0.0.0
+    volumes:
+      - ./web:/app
+      - /app/node_modules
+    ports:
+      - '5173:5173'
+    environment:
+      VITE_API_URL: http://localhost:3000
