@@ -1,41 +1,22 @@
-# Fase 0 — Fundação do Repositório
+# Connect Agro V2 — Task Checklist
 
-## Raiz do monorepo
-- [x] `.gitignore`
-- [x] `.env.example`
-- [x] `docker-compose.yml`
-- [x] `docker-compose.override.yml`
-- [x] `README.md`
+## Fase 0 — Fundação do Repositório (Concluída ✅)
+- [x] Scaffold monorepo (`api/` + `web/`)
+- [x] Docker Compose + `.env.example`
+- [x] Execução e validação de `docker compose up --build`
 
-## Backend (`api/`)
-- [x] `api/Dockerfile`
-- [x] `api/package.json`
-- [x] `api/tsconfig.json`
-- [x] `api/tsconfig.build.json`
-- [x] `api/nest-cli.json`
-- [x] `api/.eslintrc.js`
-- [x] `api/.prettierrc`
-- [x] `api/src/main.ts`
-- [x] `api/src/app.module.ts`
-- [x] `api/src/health/health.controller.ts`
-- [x] `api/src/health/health.module.ts`
+---
 
-## Frontend (`web/`)
-- [x] `web/Dockerfile`
-- [x] `web/package.json`
-- [x] `web/tsconfig.json`
-- [x] `web/tsconfig.node.json`
-- [x] `web/vite.config.ts`
-- [x] `web/.eslintrc.js`
-- [x] `web/index.html`
-- [x] `web/src/main.tsx`
-- [x] `web/src/App.tsx`
-- [x] `web/src/App.css`
-
-## Validação final
-- [ ] `npm install` em `api/` sem erros
-- [ ] `npm install` em `web/` sem erros
-- [ ] `docker compose up --build` sobe 4 serviços
-- [ ] `GET /health` retorna `{"status":"ok"}`
-- [ ] Frontend acessível na porta 5173
-- [ ] Commit `feat: fase-0 — scaffold monorepo`
+## Fase 1 — Modelo de dados, migrações e sync de clientes via Drive (Em Planejamento ⏳)
+- [x] `@architect` plano arquitetural aprovado
+- [ ] Instalação e configuração do Prisma ORM em `api/`
+- [ ] Criação do `prisma/schema.prisma` com as 8 entidades do modelo de domínio
+- [ ] Execução da migration inicial no PostgreSQL (`npx prisma migrate dev`)
+- [ ] Implementação de `PrismaService` e `DatabaseModule`
+- [ ] Implementação do `InitialAdminSeedService` (criação automática do admin via env vars)
+- [ ] Implementação de `AuthModule` e `POST /auth/login`
+- [ ] Implementação de `TenantGuard` (Artigo 6 — isolamento por `client_id`)
+- [ ] Implementação do `GoogleDriveService` e `ClientsService.syncClientsFromDrive()`
+- [ ] Implementação do `ClientsController` (`GET /clients`)
+- [ ] Teste e validação do critério de pronto da Fase 1
+- [ ] Commit isolado `feat: fase-1 - modelo de dados, migrations e sync de clientes`

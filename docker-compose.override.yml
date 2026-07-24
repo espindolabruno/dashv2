@@ -2,7 +2,6 @@
 # Este arquivo é carregado automaticamente pelo Docker Compose junto com
 # docker-compose.yml. NÃO commitar valores secretos reais aqui.
 
-version: '3.9'
 
 services:
   api:

@@ -1,0 +1,240 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  ADMIN
+  OPERATOR
+}
+
+enum StatusUpdateMode {
+  DASHBOARD
+  SPREADSHEET
+}
+
+enum LeadStatus {
+  EM_ANALISE
+  LEAD
+  CLIENTE_EM_POTENCIAL
+  EM_NEGOCIACAO
+  PROPOSTA_ENVIADA
+  CONVERTIDO
+  PERDIDO
+  NAO_RESPONDEU
+}
+
+enum StatusSource {
+  SYSTEM
+  DASHBOARD
+  SPREADSHEET
+}
+
+enum MessageDirection {
+  IN
+  OUT
+}
+
+enum InsightLevel {
+  CAMPAIGN
+  ADSET
+  AD
+}
+
+enum SyncJobType {
+  META_INSIGHTS_SYNC
+  DRIVE_FOLDER_SYNC
+  EVOLUTION_LID_RESOLVE
+  WEBHOOK_INGEST_ERROR
+}
+
+enum SyncStatus {
+  SUCCESS
+  ERROR
+  RUNNING
+}
+
+enum OAuthProvider {
+  GOOGLE
+  META
+}
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  name         String
+  role         UserRole  @default(ADMIN)
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+
+  statusChanges LeadStatusHistory[]
+
+  @@map("users")
+}
+
+model Client {
+  id                   String           @id @default(uuid()) @db.Uuid
+  name                 String
+  driveFolderId        String           @unique @map("drive_folder_id")
+  metaAdAccountId      String?          @map("meta_ad_account_id")
+  metaPixelId          String?          @map("meta_pixel_id")
+  googleAdsCustomerId  String?          @map("google_ads_customer_id")
+  integrationSlug      String           @unique @map("integration_slug")
+  statusUpdateMode     StatusUpdateMode @default(DASHBOARD) @map("status_update_mode")
+  spreadsheetId        String?          @map("spreadsheet_id")
+  timezone             String           @default("America/Sao_Paulo")
+  active               Boolean          @default(true)
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime         @updatedAt @map("updated_at") @db.Timestamptz
+
+  leads            Lead[]
+  adInsightsDaily  AdInsightsDaily[]
+  syncRuns         SyncRun[]
+
+  @@map("clients")
+}
+
+model Lead {
+  id                   String        @id @default(uuid()) @db.Uuid
+  clientId             String        @map("client_id") @db.Uuid
+  phoneE164            String?       @map("phone_e164")
+  waLid                String?       @map("wa_lid")
+  name                 String?
+  status               LeadStatus    @default(EM_ANALISE)
+  statusUpdatedAt      DateTime      @default(now()) @map("status_updated_at") @db.Timestamptz
+  statusSource         StatusSource? @map("status_source")
+  statusUpdatedByUserId String?       @map("status_updated_by_user_id") @db.Uuid
+  conversionValueCents BigInt?       @map("conversion_value_cents")
+  conversionCurrency   String        @default("BRL") @map("conversion_currency")
+  lostReason           String?       @map("lost_reason")
+  firstContactAt       DateTime      @default(now()) @map("first_contact_at") @db.Timestamptz
+  lastContactAt        DateTime      @default(now()) @map("last_contact_at") @db.Timestamptz
+  ctwaClid             String?       @map("ctwa_clid")
+  sourceCampaignId     String?       @map("source_campaign_id")
+  sourceCampaignName   String?       @map("source_campaign_name")
+  sourceAdsetId        String?       @map("source_adset_id")
+  sourceAdId           String?       @map("source_ad_id")
+  sourceHeadline       String?       @map("source_headline")
+  sourceUrl            String?       @map("source_url")
+  sourceApp            String?       @map("source_app")
+  rawReferral          Json?         @map("raw_referral")
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  client        Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  statusHistory LeadStatusHistory[]
+  messages      LeadMessage[]
+
+  @@unique([clientId, phoneE164])
+  @@index([clientId, status])
+  @@index([ctwaClid])
+  @@index([sourceCampaignId])
+  @@map("leads")
+}
+
+model LeadStatusHistory {
+  id               String       @id @default(uuid()) @db.Uuid
+  leadId           String       @map("lead_id") @db.Uuid
+  fromStatus       LeadStatus?  @map("from_status")
+  toStatus         LeadStatus   @map("to_status")
+  source           StatusSource
+  changedByUserId  String?      @map("changed_by_user_id") @db.Uuid
+  valueCents       BigInt?      @map("value_cents")
+  externalEventId  String?      @unique @map("external_event_id")
+  note             String?
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz
+
+  lead          Lead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  changedByUser User?  @relation(fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@map("lead_status_history")
+}
+
+model LeadMessage {
+  id          String           @id @default(uuid()) @db.Uuid
+  leadId      String           @map("lead_id") @db.Uuid
+  waMessageId String           @map("wa_message_id")
+  direction   MessageDirection
+  hasReferral Boolean          @map("has_referral")
+  rawPayload  Json             @map("raw_payload")
+  receivedAt  DateTime         @default(now()) @map("received_at") @db.Timestamptz
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@map("lead_messages")
+}
+
+model AdInsightsDaily {
+  id                                  String       @id @default(uuid()) @db.Uuid
+  clientId                            String       @map("client_id") @db.Uuid
+  date                                DateTime     @db.Date
+  level                               InsightLevel
+  campaignId                          String       @map("campaign_id")
+  campaignName                        String       @map("campaign_name")
+  adsetId                             String?      @map("adset_id")
+  adsetName                           String?      @map("adset_name")
+  adId                                String?      @map("ad_id")
+  adName                              String?      @map("ad_name")
+  status                              String
+  spendCents                          BigInt       @map("spend_cents")
+  reach                               Int
+  impressions                         Int
+  frequency                           Decimal?     @db.Decimal(10, 4)
+  clicksAll                           Int          @map("clicks_all")
+  linkClicks                          Int          @map("link_clicks")
+  ctr                                 Decimal?     @db.Decimal(10, 4)
+  cpcCents                            BigInt       @map("cpc_cents")
+  costPerLinkClickCents               BigInt       @map("cost_per_link_click_cents")
+  engagement                          Int?
+  budgetCents                         BigInt?      @map("budget_cents")
+  startDate                           DateTime?    @map("start_date") @db.Date
+  messagingConversationsStarted       Int          @map("messaging_conversations_started")
+  costPerMessagingConversationCents   BigInt       @map("cost_per_messaging_conversation_cents")
+  purchases                           Int?
+  purchaseValueCents                  BigInt?      @map("purchase_value_cents")
+  videoPlays3s                        Int?         @map("video_plays_3s")
+  videoPlays15s                       Int?         @map("video_plays_15s")
+  raw                                 Json
+  syncedAt                            DateTime     @default(now()) @map("synced_at") @db.Timestamptz
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, level, campaignId, adsetId, adId, date], name: "unique_ad_insight_daily")
+  @@map("ad_insights_daily")
+}
+
+model SyncRun {
+  id             String      @id @default(uuid()) @db.Uuid
+  clientId       String?     @map("client_id") @db.Uuid
+  jobType        SyncJobType @map("job_type")
+  status         SyncStatus
+  startedAt      DateTime    @default(now()) @map("started_at") @db.Timestamptz
+  finishedAt     DateTime?   @map("finished_at") @db.Timestamptz
+  errorMessage   String?     @map("error_message")
+  itemsProcessed Int?        @map("items_processed")
+
+  client Client? @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@map("sync_runs")
+}
+
+model OAuthCredentials {
+  id                    String        @id @default(uuid()) @db.Uuid
+  provider              OAuthProvider
+  accountLabel          String        @map("account_label")
+  accessTokenEncrypted  String        @map("access_token_encrypted")
+  refreshTokenEncrypted String?       @map("refresh_token_encrypted")
+  expiresAt             DateTime?     @map("expires_at") @db.Timestamptz
+  scopes                String
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@unique([provider, accountLabel])
+  @@map("oauth_credentials")
+}
