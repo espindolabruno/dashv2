@@ -39,7 +39,7 @@ export class ClientsService {
     const startedAt = new Date();
     this.logger.log('[drive_folder_sync] Starting client sync from Google Drive...');
 
-    let syncRun = await this.prisma.syncRun.create({
+    const syncRun = await this.prisma.syncRun.create({
       data: {
         jobType: SyncJobType.DRIVE_FOLDER_SYNC,
         status: SyncStatus.RUNNING,

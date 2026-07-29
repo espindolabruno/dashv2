@@ -6,6 +6,9 @@ import { CommonModule } from './common/common.module';
 import { AuthModule } from './auth/auth.module';
 import { GoogleModule } from './google/google.module';
 import { ClientsModule } from './clients/clients.module';
+import { QueueModule } from './common/queue/queue.module';
+import { WebhooksModule } from './webhooks/webhooks.module';
+import { MetaModule } from './meta/meta.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { TenantGuard } from './common/guards/tenant.guard';
 
@@ -17,6 +20,9 @@ import { TenantGuard } from './common/guards/tenant.guard';
     AuthModule,
     GoogleModule,
     ClientsModule,
+    QueueModule,
+    WebhooksModule,
+    MetaModule,
   ],
   providers: [
     {

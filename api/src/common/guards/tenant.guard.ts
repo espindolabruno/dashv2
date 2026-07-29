@@ -1,9 +1,4 @@
-import {
-  CanActivate,
-  ExecutionContext,
-  Injectable,
-  BadRequestException,
-} from '@nestjs/common';
+import { CanActivate, ExecutionContext, Injectable, BadRequestException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
@@ -35,9 +30,7 @@ export class TenantGuard implements CanActivate {
 
     const request = context.switchToHttp().getRequest();
     const clientId =
-      request.query?.clientId ||
-      request.params?.clientId ||
-      request.headers['x-client-id'];
+      request.query?.clientId || request.params?.clientId || request.headers['x-client-id'];
 
     if (!clientId || typeof clientId !== 'string' || clientId.trim() === '') {
       throw new BadRequestException(

@@ -10,16 +10,14 @@ Ingerir mensagens do WhatsApp via Evolution API (self-hosted, baseada em Baileys
 
 Hoje o webhook da Evolution API **não chega direto** no backend novo: ele passa por uma instância n8n existente (`n8n.connectagromkt.com.br`) antes de qualquer processamento. **Decisão do usuário: o n8n permanece como intermediário por enquanto.** Isso significa:
 
-- O endpoint `POST /webhooks/evolution` do novo backend recebe o que o n8n encaminhar — **não necessariamente** o payload bruto da Evolution API. O formato exato que o n8n repassa (mesmo formato bruto, ou reformatado por nodes do workflow) precisa ser confirmado inspecionando o workflow real do n8n antes de finalizar o parser.
+- O endpoint `POST /webhooks/evolution` do novo backend recebe o que o n8n encaminhar. **Confirmado** (ver payload "Ceres Equipamentos" abaixo): o n8n repassa o **envelope bruto do Axios** (`headers`/`params`/`query`/`body`/`webhookUrl`/`executionMode`), sem reformatação de nodes — o `body` é o payload original da Evolution API. O parser deve consumir `req.body.body` (o envelope inteiro é o corpo do POST que o n8n envia).
 - Tratar isso como **candidato a simplificação futura**: eliminar o n8n desse fluxo específico (apontar a Evolution API direto para o novo backend) é uma otimização válida para revisitar depois que o sistema novo estiver estável — não fazer agora.
 
-> ⚠️ **Ponto de validação (bloqueante para a Fase 2):** confirmar no workflow real do n8n qual é o payload exato entregue ao novo backend.
+## Exemplos de payload de referência
 
-## Exemplo de payload de referência
+Dois disparos reais (IDs/bytes sensíveis removidos) estão documentados na íntegra na seção "Exemplos de Payload" do [implementation_plan.md](../implementation_plan.md#exemplos-de-payload-referência):
 
-O exemplo abaixo (disparo real, IDs/bytes sensíveis removidos) está documentado na íntegra na seção "Exemplos de Payload" do [implementation_plan.md](../implementation_plan.md#exemplos-de-payload-referência) — é o formato observado chegando na instância n8n a partir da Evolution API, para uma mensagem originada de um anúncio (Click-to-WhatsApp via Instagram Reels).
-
-Campos relevantes confirmados nesse payload real:
+### Exemplo 1 — Graomestre (Click-to-WhatsApp via Instagram Reels)
 
 - `data.key.remoteJid`: `"558197081639@s.whatsapp.net"` — formato de telefone **normal**, não `@lid`, neste exemplo.
 - `data.key.addressingMode`: `"lid"` — sinaliza que o WhatsApp está operando em modo de endereçamento por LID para essa conversa, **mesmo que `remoteJid` já venha no formato de telefone**. Não confundir com o bug de `remoteJid` vindo como `xxxxx@lid` (ver abaixo).
@@ -32,6 +30,20 @@ Campos relevantes confirmados nesse payload real:
 - `data.contextInfo.externalAdReply.sourceId`: id do anúncio (`"52529499895939"`) → `leads.source_ad_id`.
 - `data.contextInfo.externalAdReply.sourceUrl` / `sourceApp` / `title`: → `leads.source_url` / `source_app` / `source_headline`.
 - `data.instance`: `"Graomestre"` → resolve `client_id` via `clients.integration_slug` (ver [01](./01-domain-model.md)).
+
+### Exemplo 2 — Ceres Equipamentos (envelope completo confirmado)
+
+Este exemplo traz o envelope inteiro (inclusive campos fora de `body.data` que o primeiro exemplo omitiu por brevidade), confirmando definitivamente o formato entregue em `POST /webhooks/evolution`:
+
+- `sender` (nível do payload, fora de `data`): número **da instância/negócio** (`"554998170864@s.whatsapp.net"`) — **não é o telefone do lead**, não confundir com `data.key.remoteJid`.
+- `apikey` (nível do payload): a própria API key da Evolution API, repassada pelo n8n dentro do corpo. **Não deve ser usada para autenticar a origem da requisição** — é uma chave da Evolution, não o segredo do backend. A validação de origem continua via `EVOLUTION_WEBHOOK_SECRET` (header/segredo dedicado do endpoint).
+- `data.source`: `"android"` — dispositivo do lead (`dispositivo_conversao`).
+- `data.messageType`: `"conversation"`.
+- `data.messageTimestamp`: epoch em segundos do envio da mensagem — distinto de `date_time` (ISO, horário de recebimento pelo n8n).
+- `data.contextInfo.externalAdReply.sourceApp`: `"facebook"` neste exemplo (era `"instagram"` no exemplo 1) — confirma que o valor varia por plataforma de origem do clique; tratar como enum aberto, não fixo.
+- `instance`: `"Ceres equipamentos"` — **contém espaço**. O matching contra `clients.integration_slug` precisa de normalização (trim / lowercase / slugify), não pode ser comparação exata ingênua.
+
+**Mapeamento completo dos campos usados no CRM** (o que vem direto do webhook vs. o que é derivado via Meta Ads API) está na tabela em [implementation_plan.md § Exemplos de Payload](../implementation_plan.md#exemplos-de-payload-referência), logo após o exemplo Ceres.
 
 ## Fluxo
 
@@ -63,6 +75,7 @@ Testar este fluxo disparando **webhooks reais** (via n8n, ou diretamente com o p
 
 ## Resumo dos riscos conhecidos
 
-1. Payload exato encaminhado pelo n8n ainda não confirmado (ver acima).
-2. Bug `@lid` pode se manifestar em outras contas/versões mesmo não tendo aparecido no exemplo de referência — manter a cascata de resolução como defesa, não pular etapas.
-3. `ctwa_clid`/atribuição pode não vir em 100% das mensagens (ex.: contato orgânico, sem origem de anúncio) — tratar como opcional, não obrigatório no schema.
+1. Bug `@lid` pode se manifestar em outras contas/versões mesmo não tendo aparecido nos exemplos de referência — manter a cascata de resolução como defesa, não pular etapas.
+2. `ctwa_clid`/atribuição pode não vir em 100% das mensagens (ex.: contato orgânico, sem origem de anúncio) — tratar como opcional, não obrigatório no schema.
+3. `instance` pode variar em espaçamento/capitalização entre disparos (ex.: `"Ceres equipamentos"`) — normalizar antes de comparar com `clients.integration_slug`, sob risco de o lead não ser vinculado a nenhum cliente.
+4. O `apikey` que vem embutido no corpo do payload é da Evolution API, não um segredo do backend — nunca usar esse valor para decidir se a requisição é confiável; a autenticação do endpoint depende exclusivamente de `EVOLUTION_WEBHOOK_SECRET`.

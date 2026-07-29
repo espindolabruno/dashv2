@@ -17,11 +17,11 @@
 
 ## "Leads Qualificados" (decisão confirmada)
 
-Não é um status novo no banco. É uma **métrica derivada** usada no funil ([06](./06-frontend-spec.md), view Geral): contagem de leads cujo status está em `{cliente_em_potencial, em_negociacao, proposta_enviada, convertido}` — ou seja, avançou além da simples confirmação como `lead`.
+Não é um status novo no banco. É uma **métrica derivada** usada no funil ([06](./06-frontend-spec.md), view Geral): contagem de leads cujo status está em `{cliente_em_potencial, em_negociacao, proposta_enviada}` — ou seja, avançou além da simples confirmação como `lead`.
 
 ```
 Leads Qualificados = COUNT(leads) WHERE status IN (
-  'cliente_em_potencial', 'em_negociacao', 'proposta_enviada', 'convertido'
+  'cliente_em_potencial', 'em_negociacao', 'proposta_enviada'
 )
 ```
 

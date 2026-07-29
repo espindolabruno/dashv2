@@ -42,7 +42,7 @@ COPY --from=builder /app/package*.json ./
 
 # Usuário não-root por segurança
 RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nestjs -u 1001 -G nodejs
+  adduser -S nestjs -u 1001 -G nodejs
 USER nestjs
 
 EXPOSE 3000

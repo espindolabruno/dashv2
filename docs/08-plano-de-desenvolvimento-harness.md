@@ -39,7 +39,7 @@ Este projeto é construído com Claude Code. Os tipos de agente disponíveis sã
 ### Fase 2 — Ingestão resiliente (webhooks via n8n + BullMQ)
 - **Objetivo:** os dois endpoints públicos (`/webhooks/evolution`, `/webhooks/spreadsheet-status`), filas Redis, worker que normaliza telefone, resolve `@lid` em cascata, extrai referral/`ctwa_clid`, faz upsert do lead em `em_analise`, e worker que aplica transição de status a partir do evento de planilha.
 - **Spec de referência:** [03-integracao-whatsapp-evolution.md](./03-integracao-whatsapp-evolution.md), [04-ciclo-de-vida-lead.md](./04-ciclo-de-vida-lead.md).
-- **Pré-requisito:** confirmar no workflow real do n8n o payload exato que ele encaminha para o novo backend (ponto de validação bloqueante).
+- **Pré-requisito:** ~~confirmar no workflow real do n8n o payload exato que ele encaminha para o novo backend~~ — **resolvido**, ver [03 § Exemplos de payload de referência](./03-integracao-whatsapp-evolution.md#exemplos-de-payload-de-referência) e [implementation_plan.md § Exemplos de Payload](../implementation_plan.md#exemplos-de-payload-referência).
 - **Critério de pronto:** testado com evento real chegando via n8n, não payload inventado. Demais pontos de validação dos docs 03/04 resolvidos ou explicitamente adiados com anotação.
 
 ### Fase 3 — Sync de Meta Ads
@@ -85,7 +85,7 @@ Este projeto é construído com Claude Code. Os tipos de agente disponíveis sã
 
 ## Pontos de validação em aberto (consolidado)
 
-1. **Payload exato que o n8n encaminha** para `/webhooks/evolution` e `/webhooks/spreadsheet-status` (mesmo formato bruto ou reformatado pelos nodes) — bloqueante para a Fase 2. ([03](./03-integracao-whatsapp-evolution.md))
+1. ~~**Payload exato que o n8n encaminha** para `/webhooks/evolution`~~ — **resolvido** (envelope Axios bruto, sem reformatação; ver dois exemplos reais em [03](./03-integracao-whatsapp-evolution.md#exemplos-de-payload-de-referência)). O payload de `/webhooks/spreadsheet-status` já tinha exemplo real documentado desde o início (ver [implementation_plan.md](../implementation_plan.md#exemplos-de-payload-referência)) e é tratado como confirmado também.
 2. Mapeamento completo dos rótulos em português da planilha (`evento`) para o enum canônico de status — confirmar os 7 rótulos exatos, não assumir a partir de um único exemplo. ([04](./04-ciclo-de-vida-lead.md))
 3. Nome exato do `action_type` do Meta para "conversas iniciadas", engajamento, e definição exata de Hook/Hold Rate — validar via Graph API Explorer / MCP Meta ADS na Fase 3. ([02](./02-integracao-meta-ads.md))
 4. Estratégia de resolver `source_campaign_id`/`source_adset_id` a partir do `source_ad_id` (o `externalAdReply` só traz o id do anúncio). ([02](./02-integracao-meta-ads.md))
